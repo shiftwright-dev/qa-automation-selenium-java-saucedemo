@@ -1,76 +1,76 @@
 package br.com.qa.tests;
 
-import br.com.qa.pages.*;
+import com.microsoft.playwright.options.AriaRole;
+import dev.shiftwright.sandbox.SandboxTest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import java.util.regex.Pattern;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
-class PurchaseTest extends BaseTest {
+public class PurchaseTest extends SandboxTest {
 
     @Test
     @DisplayName("Deve realizar compra com sucesso")
     void shouldCompletePurchaseSuccessfully() {
+        String baseUrl = System.getProperty("baseUrl", "https://www.saucedemo.com/");
+        page.navigate(baseUrl);
 
-        LoginPage loginPage = new LoginPage(driver);
-        InventoryPage inventoryPage = new InventoryPage(driver);
-        CartPage cartPage = new CartPage(driver);
-        CheckoutPage checkoutPage = new CheckoutPage(driver);
-        CheckoutOverviewPage overviewPage =
-                new CheckoutOverviewPage(driver);
-        CheckoutCompletePage completePage =
-                new CheckoutCompletePage(driver);
+        // Login Page
+        page.locator("#user-name").fill("standard_user");
+        page.locator("#password").fill("secret_sauce");
+        page.locator("#login-button").click();
 
-        loginPage.login(
-                "standard_user",
-                "secret_sauce"
-        );
+        // Inventory Page Loaded
+        assertThat(page).hasURL(Pattern.compile(".*inventory.html"));
+        assertThat(page.locator("[data-test='title']")).isVisible();
 
-        assertTrue(inventoryPage.isLoaded());
+        // Add Backpack to Cart
+        page.locator("#add-to-cart-sauce-labs-backpack").click();
 
-        inventoryPage.addBackpackToCart();
+        // Verify Cart Item Count
+        assertThat(page.locator("[data-test='shopping-cart-badge']")).hasText("1");
 
-        assertEquals(
-                "1",
-                inventoryPage.getCartItemCount()
-        );
+        // Open Cart
+        page.locator("[data-test='shopping-cart-link']").click();
 
-        inventoryPage.openCart();
+        // Cart Page Loaded
+        assertThat(page).hasURL(Pattern.compile(".*cart.html"));
+        assertThat(page.locator("[data-test='title']")).isVisible();
 
-        assertTrue(cartPage.isLoaded());
+        // Verify Product Name in Cart
+        assertThat(page.locator("[data-test='inventory-item-name']")).hasText("Sauce Labs Backpack");
 
-        assertEquals(
-                "Sauce Labs Backpack",
-                cartPage.getProductName()
-        );
+        // Proceed to Checkout
+        page.locator("#checkout").click();
 
-        cartPage.proceedToCheckout();
+        // Checkout Page Loaded
+        assertThat(page).hasURL(Pattern.compile(".*checkout-step-one.html"));
+        assertThat(page.locator("#first-name")).isVisible();
 
-        assertTrue(checkoutPage.isLoaded());
+        // Fill Customer Data
+        page.locator("#first-name").fill("Jaqueline");
+        page.locator("#last-name").fill("QA");
+        page.locator("#postal-code").fill("18150-000");
 
-        checkoutPage.fillCustomerData(
-                "Jaqueline",
-                "QA",
-                "18150-000"
-        );
+        // Continue Checkout
+        page.locator("#continue").click();
 
-        checkoutPage.continueCheckout();
+        // Overview Page Loaded
+        assertThat(page).hasURL(Pattern.compile(".*checkout-step-two.html"));
+        assertThat(page.locator("[data-test='inventory-item-name']")).isVisible();
 
-        assertTrue(overviewPage.isLoaded());
+        // Verify Product Name in Overview
+        assertThat(page.locator("[data-test='inventory-item-name']")).hasText("Sauce Labs Backpack");
 
-        assertEquals(
-                "Sauce Labs Backpack",
-                overviewPage.getProductName()
-        );
+        // Finish Purchase
+        page.locator("#finish").click();
 
-        overviewPage.finishPurchase();
+        // Complete Page Loaded
+        assertThat(page).hasURL(Pattern.compile(".*checkout-complete.html"));
+        assertThat(page.locator("[data-test='complete-header']")).isVisible();
 
-        assertTrue(completePage.isLoaded());
-
-        assertEquals(
-                "Thank you for your order!",
-                completePage.getSuccessMessage()
-        );
+        // Verify Success Message
+        assertThat(page.locator("[data-test='complete-header']")).hasText("Thank you for your order!");
     }
 }
