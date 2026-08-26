@@ -1,72 +1,71 @@
 package br.com.qa.tests;
 
-import br.com.qa.pages.CartPage;
-import br.com.qa.pages.InventoryPage;
-import br.com.qa.pages.LoginPage;
+import com.microsoft.playwright.options.AriaRole;
+import dev.shiftwright.sandbox.SandboxTest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import java.util.regex.Pattern;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
-class AlternativeFlowTest extends BaseTest {
+public class AlternativeFlowTest extends SandboxTest {
+
+    private void login(String username, String password) {
+        page.navigate("https://www.saucedemo.com/");
+        page.getByPlaceholder("Username").fill(username);
+        page.getByPlaceholder("Password").fill(password);
+        page.locator("#login-button").click();
+    }
 
     @Test
     @DisplayName("Deve permitir remover produto após adicioná-lo ao carrinho")
     void shouldRemoveProductFromCart() {
+        login("standard_user", "secret_sauce");
 
-        LoginPage loginPage = new LoginPage(driver);
-        InventoryPage inventoryPage = new InventoryPage(driver);
+        // Verify inventory page is loaded
+        assertThat(page).hasURL(Pattern.compile(".*inventory\\.html"));
+        assertThat(page.locator("[data-test='title']")).isVisible();
 
-        loginPage.login(
-                "standard_user",
-                "secret_sauce"
-        );
+        // Add backpack to cart
+        page.locator("#add-to-cart-sauce-labs-backpack").click();
 
-        assertTrue(inventoryPage.isLoaded());
+        // Verify cart item count is "1"
+        assertThat(page.locator("[data-test='shopping-cart-badge']")).hasText("1");
 
-        inventoryPage.addBackpackToCart();
+        // Remove backpack from cart
+        page.locator("#remove-sauce-labs-backpack").click();
 
-        assertEquals(
-                "1",
-                inventoryPage.getCartItemCount()
-        );
-
-        inventoryPage.removeBackpackFromCart();
-
-        assertFalse(
-                inventoryPage.isCartBadgeDisplayed()
-        );
+        // Verify cart badge is not displayed
+        assertThat(page.locator("[data-test='shopping-cart-badge']")).isHidden();
     }
 
     @Test
     @DisplayName("Deve permitir voltar às compras a partir do carrinho")
     void shouldContinueShoppingFromCart() {
+        login("standard_user", "secret_sauce");
 
-        LoginPage loginPage = new LoginPage(driver);
-        InventoryPage inventoryPage = new InventoryPage(driver);
-        CartPage cartPage = new CartPage(driver);
+        // Verify inventory page is loaded
+        assertThat(page).hasURL(Pattern.compile(".*inventory\\.html"));
+        assertThat(page.locator("[data-test='title']")).isVisible();
 
-        loginPage.login(
-                "standard_user",
-                "secret_sauce"
-        );
+        // Add backpack to cart
+        page.locator("#add-to-cart-sauce-labs-backpack").click();
+        
+        // Open cart
+        page.locator("[data-test='shopping-cart-link']").click();
 
-        assertTrue(inventoryPage.isLoaded());
+        // Verify cart page is loaded
+        assertThat(page).hasURL(Pattern.compile(".*cart\\.html"));
+        assertThat(page.locator("[data-test='title']")).isVisible();
 
-        inventoryPage.addBackpackToCart();
-        inventoryPage.openCart();
+        // Verify product name is "Sauce Labs Backpack"
+        assertThat(page.locator("[data-test='inventory-item-name']")).hasText("Sauce Labs Backpack");
 
-        assertTrue(cartPage.isLoaded());
+        // Continue shopping
+        page.locator("#continue-shopping").click();
 
-        assertEquals(
-                "Sauce Labs Backpack",
-                cartPage.getProductName()
-        );
-
-        cartPage.continueShopping();
-
-        assertTrue(inventoryPage.isLoaded());
+        // Verify inventory page is loaded
+        assertThat(page).hasURL(Pattern.compile(".*inventory\\.html"));
+        assertThat(page.locator("[data-test='title']")).isVisible();
     }
 }
