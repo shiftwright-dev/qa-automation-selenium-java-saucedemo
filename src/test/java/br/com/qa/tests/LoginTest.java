@@ -1,33 +1,26 @@
 package br.com.qa.tests;
 
-import br.com.qa.pages.InventoryPage;
-import br.com.qa.pages.LoginPage;
+import com.microsoft.playwright.options.AriaRole;
+import dev.shiftwright.sandbox.SandboxTest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import java.util.regex.Pattern;
 
-class LoginTest extends BaseTest {
+import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+
+public class LoginTest extends SandboxTest {
 
     @Test
     @DisplayName("Deve realizar login com credenciais válidas")
     void shouldLoginWithValidCredentials() {
+        login("standard_user", "secret_sauce");
 
-        LoginPage loginPage = new LoginPage(driver);
-        InventoryPage inventoryPage = new InventoryPage(driver);
-
-        loginPage.login(
-                "standard_user",
-                "secret_sauce"
-        );
-
-        assertTrue(
-                inventoryPage.isLoaded(),
-                "A página de produtos deveria ser exibida após o login."
-        );
+        // Verify inventory page is loaded
+        assertThat(page).hasURL(Pattern.compile(".*inventory.html.*"));
+        assertThat(page.locator("[data-test='title']")).isVisible();
     }
 
     @ParameterizedTest(name = "{index} - Usuário: {0}")
@@ -47,23 +40,20 @@ class LoginTest extends BaseTest {
             String password,
             String expectedMessage
     ) {
-
-        LoginPage loginPage = new LoginPage(driver);
-
-        loginPage.login(
+        login(
                 username == null ? "" : username,
                 password == null ? "" : password
         );
 
-        assertTrue(
-                loginPage.isErrorMessageDisplayed(),
-                "A mensagem de erro deveria ser exibida."
-        );
+        // Verify error message is displayed and has the expected text
+        assertThat(page.locator("[data-test='error']")).isVisible();
+        assertThat(page.locator("[data-test='error']")).hasText(expectedMessage);
+    }
 
-        assertEquals(
-                expectedMessage,
-                loginPage.getErrorMessage(),
-                "A mensagem de erro apresentada não corresponde ao esperado."
-        );
+    private void login(String username, String password) {
+        page.navigate("https://www.saucedemo.com/");
+        page.getByPlaceholder("Username").fill(username);
+        page.getByPlaceholder("Password").fill(password);
+        page.locator("#login-button").click();
     }
 }
