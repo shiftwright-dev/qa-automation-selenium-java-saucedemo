@@ -1,52 +1,69 @@
 package br.com.qa.tests;
 
-import br.com.qa.pages.CartPage;
-import br.com.qa.pages.InventoryPage;
-import br.com.qa.pages.LoginPage;
+import com.microsoft.playwright.Locator;
+import dev.shiftwright.sandbox.SandboxTest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import java.util.regex.Pattern;
 
+import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class CartTest extends BaseTest {
+class CartTest extends SandboxTest {
 
     @Test
     @DisplayName("Deve adicionar produto ao carrinho")
     void shouldAddProductToCart() {
+        // Navigate to the base URL
+        page.navigate("https://www.saucedemo.com/");
 
-        LoginPage loginPage = new LoginPage(driver);
-        InventoryPage inventoryPage = new InventoryPage(driver);
-        CartPage cartPage = new CartPage(driver);
+        // Login
+        page.getByPlaceholder("Username").fill("standard_user");
+        page.getByPlaceholder("Password").fill("secret_sauce");
+        page.locator("#login-button").click();
 
-        loginPage.login(
-                "standard_user",
-                "secret_sauce"
-        );
+        // Verify login success and inventory page is loaded
+        assertThat(page).hasURL(Pattern.compile(".*inventory.html"));
 
-        inventoryPage.addBackpackToCart();
+        // Add backpack to cart
+        page.locator("#add-to-cart-sauce-labs-backpack").click();
 
+        // Verify cart item count
+        Locator shoppingCartBadge = page.locator("[data-test='shopping-cart-badge']");
+        assertThat(shoppingCartBadge).hasText("1");
         assertEquals(
                 "1",
-                inventoryPage.getCartItemCount(),
+                shoppingCartBadge.textContent(),
                 "O carrinho deveria conter um produto."
         );
 
-        inventoryPage.openCart();
+        // Open cart
+        page.locator("[data-test='shopping-cart-link']").click();
 
+        // Verify Cart page is loaded
+        assertThat(page).hasURL(Pattern.compile(".*cart.html"));
+        Locator pageTitle = page.locator("[data-test='title']");
+        assertThat(pageTitle).isVisible();
         assertTrue(
-                cartPage.isLoaded(),
+                page.url().contains("cart.html") && pageTitle.isVisible(),
                 "A página do carrinho deveria ser exibida."
         );
 
+        // Verify item is present in cart
+        Locator cartItem = page.locator("[data-test='inventory-item']");
+        assertThat(cartItem).isVisible();
         assertTrue(
-                cartPage.hasItem(),
+                cartItem.isVisible(),
                 "O produto deveria estar presente no carrinho."
         );
 
+        // Verify product name
+        Locator backpackName = page.locator("[data-test='inventory-item-name']");
+        assertThat(backpackName).hasText("Sauce Labs Backpack");
         assertEquals(
                 "Sauce Labs Backpack",
-                cartPage.getProductName(),
+                backpackName.textContent(),
                 "O produto adicionado ao carrinho não corresponde ao esperado."
         );
     }
