@@ -1,88 +1,70 @@
 package br.com.qa.tests;
 
-import br.com.qa.pages.CartPage;
-import br.com.qa.pages.CheckoutPage;
-import br.com.qa.pages.InventoryPage;
-import br.com.qa.pages.LoginPage;
+import com.microsoft.playwright.options.AriaRole;
+import dev.shiftwright.sandbox.SandboxTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import java.util.regex.Pattern;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
-class CheckoutValidationTest extends BaseTest {
-
-    private CheckoutPage checkoutPage;
+public class CheckoutValidationTest extends SandboxTest {
 
     @BeforeEach
     void navigateToCheckout() {
+        // Navigate to the base URL
+        page.navigate("https://www.saucedemo.com/");
 
-        LoginPage loginPage = new LoginPage(driver);
-        InventoryPage inventoryPage = new InventoryPage(driver);
-        CartPage cartPage = new CartPage(driver);
+        // Login
+        page.getByPlaceholder("Username").fill("standard_user");
+        page.getByPlaceholder("Password").fill("secret_sauce");
+        page.locator("#login-button").click();
 
-        loginPage.login(
-                "standard_user",
-                "secret_sauce"
-        );
+        // Verify inventory page is loaded
+        assertThat(page).hasURL(Pattern.compile(".*inventory.html"));
+        assertThat(page.locator("[data-test='title']")).isVisible();
 
-        assertTrue(inventoryPage.isLoaded());
+        // Add backpack to cart
+        page.locator("#add-to-cart-sauce-labs-backpack").click();
 
-        inventoryPage.addBackpackToCart();
-        inventoryPage.openCart();
+        // Open cart
+        page.locator("[data-test='shopping-cart-link']").click();
+        assertThat(page).hasURL(Pattern.compile(".*cart.html"));
 
-        assertTrue(cartPage.isLoaded());
-
-        cartPage.proceedToCheckout();
-
-        checkoutPage = new CheckoutPage(driver);
-
-        assertTrue(checkoutPage.isLoaded());
+        // Proceed to checkout
+        page.locator("#checkout").click();
+        assertThat(page).hasURL(Pattern.compile(".*checkout-step-one.html"));
+        assertThat(page.getByPlaceholder("First Name")).isVisible();
     }
 
     @Test
     @DisplayName("Deve impedir checkout sem nome")
     void shouldRequireFirstName() {
+        page.getByPlaceholder("Last Name").fill("QA");
+        page.getByPlaceholder("Zip/Postal Code").fill("18150-000");
+        page.locator("#continue").click();
 
-        checkoutPage.fillLastName("QA");
-        checkoutPage.fillPostalCode("18150-000");
-
-        checkoutPage.submitExpectingValidationError();
-
-        assertEquals(
-                "Error: First Name is required",
-                checkoutPage.getErrorMessage()
-        );
+        assertThat(page.locator("[data-test='error']")).hasText("Error: First Name is required");
     }
 
     @Test
     @DisplayName("Deve impedir checkout sem sobrenome")
     void shouldRequireLastName() {
+        page.getByPlaceholder("First Name").fill("Jaqueline");
+        page.getByPlaceholder("Zip/Postal Code").fill("18150-000");
+        page.locator("#continue").click();
 
-        checkoutPage.fillFirstName("Jaqueline");
-        checkoutPage.fillPostalCode("18150-000");
-
-        checkoutPage.submitExpectingValidationError();
-
-        assertEquals(
-                "Error: Last Name is required",
-                checkoutPage.getErrorMessage()
-        );
+        assertThat(page.locator("[data-test='error']")).hasText("Error: Last Name is required");
     }
 
     @Test
     @DisplayName("Deve impedir checkout sem CEP")
     void shouldRequirePostalCode() {
+        page.getByPlaceholder("First Name").fill("Jaqueline");
+        page.getByPlaceholder("Last Name").fill("QA");
+        page.locator("#continue").click();
 
-        checkoutPage.fillFirstName("Jaqueline");
-        checkoutPage.fillLastName("QA");
-
-        checkoutPage.submitExpectingValidationError();
-
-        assertEquals(
-                "Error: Postal Code is required",
-                checkoutPage.getErrorMessage()
-        );
+        assertThat(page.locator("[data-test='error']")).hasText("Error: Postal Code is required");
     }
 }
